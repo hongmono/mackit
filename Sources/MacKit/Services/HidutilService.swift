@@ -28,25 +28,37 @@ final class HidutilService {
     }
 
     private func performModify(_ entry: KeyMappingEntry, adding: Bool) -> KeyMappingOutcome {
-        guard let before = readServices() else { return .failed("hidutil 읽기 실패") }
-        if isSatisfied(before, entry, adding) { return .verified(services: before.count) }
+        guard let all = readServices(), let keyboards = readServices(keyboardsOnly: true) else {
+            return .failed("hidutil 읽기 실패")
+        }
+        if isSatisfied(keyboards: keyboards, all: all, entry, adding) { return .verified(services: keyboards.count) }
 
-        let current = UserKeyMapping.union(before)
+        let current = UserKeyMapping.union(all)
         let next = adding ? UserKeyMapping.adding(entry, to: current) : UserKeyMapping.removing(entry, from: current)
         guard run(["property", "--set", UserKeyMapping.setArgument(next)]) != nil else {
             return .failed("hidutil 쓰기 실패")
         }
-        guard let after = readServices() else { return .failed("반영 확인 읽기 실패") }
-        return isSatisfied(after, entry, adding) ? .verified(services: after.count) : .failed("읽어 보니 반영되지 않음")
+        guard let allAfter = readServices(), let keyboardsAfter = readServices(keyboardsOnly: true) else {
+            return .failed("반영 확인 읽기 실패")
+        }
+        return isSatisfied(keyboards: keyboardsAfter, all: allAfter, entry, adding)
+            ? .verified(services: keyboardsAfter.count) : .failed("읽어 보니 반영되지 않음")
     }
 
-    private func isSatisfied(_ services: [[KeyMappingEntry]], _ entry: KeyMappingEntry, _ adding: Bool) -> Bool {
-        guard !services.isEmpty else { return !adding }
-        return adding ? services.allSatisfy { $0.contains(entry) } : !services.contains { $0.contains(entry) }
+    /// 센서 같은 일부 서비스는 매핑을 받지 않고 항상 (null)이다. 추가는 키보드 서비스 전부에 들어갔는지,
+    /// 제거는 어느 서비스에도 안 남았는지로 본다. 키보드가 없으면 매핑을 가진 서비스 전부를 본다.
+    private func isSatisfied(keyboards: [[KeyMappingEntry]], all: [[KeyMappingEntry]],
+                             _ entry: KeyMappingEntry, _ adding: Bool) -> Bool {
+        guard adding else { return !all.contains { $0.contains(entry) } }
+        let relevant = keyboards.isEmpty ? all.filter { !$0.isEmpty } : keyboards
+        return !relevant.isEmpty && relevant.allSatisfy { $0.contains(entry) }
     }
 
-    private func readServices() -> [[KeyMappingEntry]]? {
-        guard let out = run(["property", "--get", "UserKeyMapping"]) else { return nil }
+    private func readServices(keyboardsOnly: Bool = false) -> [[KeyMappingEntry]]? {
+        var arguments = ["property"]
+        if keyboardsOnly { arguments += ["--matching", #"{"PrimaryUsagePage":1,"PrimaryUsage":6}"#] }
+        arguments += ["--get", "UserKeyMapping"]
+        guard let out = run(arguments) else { return nil }
         return UserKeyMapping.parseServiceDump(out)
     }
 
