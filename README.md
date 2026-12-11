@@ -22,6 +22,7 @@ brew install --cask hongmono/tap/mackit
 ```sh
 scripts/build.sh          # build/MacKit.app 생성 및 서명
 swift run mackit-selftest # 단위 시험
+swift scripts/make-icon.swift assets/AppIcon.png # 아이콘 다시 그리기
 scripts/snapshots.sh <폴더> # 설정 창 페이지를 PNG로 저장(MacKit --snapshot <page> <out.png> [dark])
 swift run mackit-selftest replay fixtures/synthetic-small.jsonl # 터치 기록 재생
 ```
