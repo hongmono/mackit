@@ -2,64 +2,58 @@ import AppKit
 import ApplicationServices
 import MacKitCore
 
-/// gesture CGEventTap 으로 터치를 받아 TipTapRecognizer 에 넣고, 결과를 탭 전환으로 실행한다.
-final class TipTapMonitor {
+/// 터치 샘플을 내보내는 원천. 나중에 MultitouchSupport 백엔드를 같은 모양으로 붙일 수 있다.
+protocol TouchSource: AnyObject {
+    var onTouches: (([TouchSample]) -> Void)? { get set }
+    /// 탭이 타임아웃 등으로 끊겼다가 다시 켜졌을 때(인식기 리셋용)
+    var onInterrupted: (() -> Void)? { get set }
+    func start() -> Bool
+    func stop()
+}
+
+/// gesture CGEventTap(듣기 전용) + NSTouch.
+final class EventTapService: TouchSource {
     private static let gestureMask: CGEventMask = 1 << 29
+    var onTouches: (([TouchSample]) -> Void)?
+    var onInterrupted: (() -> Void)?
     private var tap: CFMachPort?
-    private var retryTimer: Timer?
-    private let recognizer = TipTapRecognizer()
-    private let actions = TabActions()
+    private var source: CFRunLoopSource?
 
-    var isRunning: Bool { tap != nil }
-
-    func start() {
-        installTap()
-        if tap == nil {
-            retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
-                guard let self else { return }
-                self.installTap()
-                if self.tap != nil { t.invalidate() }
-            }
-        }
-        let nc = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
-                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
-                     NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
-            nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.recognizer.reset() }
-        }
-        let dc = DistributedNotificationCenter.default()
-        for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
-            dc.addObserver(forName: NSNotification.Name(name), object: nil, queue: .main) { [weak self] _ in
-                self?.recognizer.reset()
-            }
-        }
-    }
-
-    private func installTap() {
-        guard tap == nil else { return }
+    func start() -> Bool {
+        guard tap == nil else { return true }
         let ctx = Unmanaged.passUnretained(self).toOpaque()
         guard let port = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
             eventsOfInterest: Self.gestureMask,
             callback: { _, type, event, info in
                 guard let info else { return Unmanaged.passUnretained(event) }
-                Unmanaged<TipTapMonitor>.fromOpaque(info).takeUnretainedValue().handle(type: type, event: event)
+                Unmanaged<EventTapService>.fromOpaque(info).takeUnretainedValue().handle(type: type, event: event)
                 return Unmanaged.passUnretained(event)
             },
             userInfo: ctx
         ) else {
             log.notice("gesture tap unavailable (Accessibility not granted?)")
-            return
+            return false
         }
-        tap = port
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0), .commonModes)
+        let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
+        tap = port
+        source = src
         log.info("gesture tap installed")
+        return true
+    }
+
+    func stop() {
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        tap = nil
+        source = nil
     }
 
     private func handle(type: CGEventType, event: CGEvent) {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            recognizer.reset()
+            onInterrupted?()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             log.notice("gesture tap re-enabled")
             return
@@ -83,8 +77,6 @@ final class TipTapMonitor {
                 x: Double(touch.normalizedPosition.x), y: Double(touch.normalizedPosition.y),
                 phase: phase, timestamp: ns.timestamp))
         }
-        if let direction = recognizer.process(samples) {
-            actions.moveTab(direction)
-        }
+        onTouches?(samples)
     }
 }

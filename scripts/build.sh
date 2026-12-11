@@ -11,6 +11,11 @@ BUILD="1"
 # 고정 Developer ID 로 서명해야 재빌드해도 Accessibility(TCC) 권한이 유지된다.
 SIGN_IDENTITY="${MACKIT_SIGN_IDENTITY:-<YOUR_DEVELOPER_ID_HASH>}"
 
+if [[ "$SIGN_IDENTITY" == "-" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_IDENTITY"; then
+    echo "Error: 서명 ID($SIGN_IDENTITY)를 쓸 수 없다. ad-hoc 서명은 허용하지 않는다." >&2
+    exit 1
+fi
+
 echo "==> [1/2] swift build -c release"
 (cd "$ROOT_DIR" && swift build -c release)
 
@@ -42,11 +47,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-if security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_IDENTITY"; then
-    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
-else
-    echo "Warning: 서명 ID $SIGN_IDENTITY 없음, ad-hoc 서명 사용 (재빌드마다 권한 재승인 필요)"
-    codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
+if [[ "$SIGN_IDENTITY" == "-" ]]; then
+    echo "Error: ad-hoc 서명(-)은 허용하지 않는다. 재빌드마다 손쉬운 사용 권한이 풀린다." >&2
+    exit 1
 fi
-codesign --verify --verbose "$APP"
+if ! security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_IDENTITY"; then
+    echo "Error: 서명 ID $SIGN_IDENTITY 를 키체인에서 찾을 수 없다. ad-hoc 으로 대신 서명하지 않고 중단한다." >&2
+    exit 1
+fi
+codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
+codesign --verify --deep --strict --verbose "$APP"
 echo "Built: $APP"
