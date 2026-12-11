@@ -28,6 +28,6 @@ final class InputSourceHUDFeature: Feature {
     private func inputSourceChanged() {
         guard let context, let id = context.inputSources.currentID(), id != lastShownID else { return }
         lastShownID = id
-        context.hud.show(InputSourceLabel.text(for: id), on: FocusedScreen.current())
+        context.hud.show(inputSource: id, on: FocusedScreen.current())
     }
 }

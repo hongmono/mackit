@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions = PermissionService()
         let context = FeatureContext(
             settings: settings, permissions: permissions, appWatcher: AppWatcher(),
-            inputSources: InputSourceService(), hud: HUDPresenter(), hidutil: HidutilService(),
+            inputSources: InputSourceService(), hud: HUDPresenter(settings: settings), hidutil: HidutilService(),
             tabSwitcher: TabSwitcher(settings: settings))
         registry = FeatureRegistry(features: [
             KeyRemapFeature(), InputSourceHUDFeature(), AppInputRuleFeature(), TipTapFeature(),
