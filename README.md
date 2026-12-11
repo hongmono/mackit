@@ -2,9 +2,10 @@
 
 Hammerspoon 설정을 대체하는 macOS 메뉴바 앱입니다.
 
-- 오른쪽 Command를 F18로 바꿉니다(hidutil). 다른 UserKeyMapping 항목은 건드리지 않고 내 항목만 병합합니다. 깨어남과 키보드 연결 때 다시 적용하고, 종료하면 내 항목만 뺍니다.
-- 입력 소스가 바뀌면 포커스 창이 있는 화면 가운데에 HUD를 띄웁니다.
-- Ghostty가 활성화되면 입력 소스를 ABC로 바꿉니다.
+- 어떤 키든 다른 키로 바꿉니다(hidutil). 기본 규칙은 오른쪽 Command → F18이고 설정 창에서 규칙을 추가·수정·삭제합니다. 다른 UserKeyMapping 항목은 건드리지 않고 내 항목만 병합합니다. 깨어남과 키보드 연결 때 다시 적용하고, 규칙을 고치거나 종료하면 내 항목만 뺍니다.
+- 입력 소스가 바뀌면 포커스 창이 있는 화면에 HUD를 띄웁니다. 색, 글자, 크기, 위치, 시간, 입력기별 문구를 설정에서 꾸밉니다.
+- 앱이 활성화되면 규칙에 따라 입력 소스를 바꿉니다(기본: Ghostty → ABC).
+- 메뉴바 > 설정…(⌘,)에서 시스템 설정 모양의 설정 창을 엽니다.
 - TipTap: 한 손가락을 누른 채 다른 손가락으로 왼쪽/오른쪽을 탭하면 이전/다음 탭으로 이동합니다. 메뉴바 > TipTap 설정에서 감도 프리셋(원본/민감/둔감), 앱별 끄기, 터치 기록을 다룹니다.
 
 ## 빌드
@@ -12,6 +13,7 @@ Hammerspoon 설정을 대체하는 macOS 메뉴바 앱입니다.
 ```sh
 scripts/build.sh          # build/MacKit.app 생성 및 서명
 swift run mackit-selftest # 단위 시험
+scripts/snapshots.sh <폴더> # 설정 창 페이지를 PNG로 저장(MacKit --snapshot <page> <out.png> [dark])
 swift run mackit-selftest replay fixtures/synthetic-small.jsonl # 터치 기록 재생
 ```
 

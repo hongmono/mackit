@@ -13,6 +13,8 @@ final class FeatureRegistry {
         context.permissions.onChange = { [weak self] _ in self?.permissionChanged() }
     }
 
+    func feature<T: Feature>(_ type: T.Type) -> T? { features.compactMap { $0 as? T }.first }
+
     func startAll() {
         for feature in features { startIfPossible(feature) }
     }

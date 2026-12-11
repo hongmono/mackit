@@ -5,10 +5,12 @@ final class MenuController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let registry: FeatureRegistry
     private let permissions: PermissionService
+    private let openSettings: () -> Void
 
-    init(registry: FeatureRegistry, permissions: PermissionService) {
+    init(registry: FeatureRegistry, permissions: PermissionService, openSettings: @escaping () -> Void) {
         self.registry = registry
         self.permissions = permissions
+        self.openSettings = openSettings
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         statusItem.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "MacKit")
@@ -28,6 +30,8 @@ final class MenuController: NSObject, NSMenuDelegate {
         if !permissions.isTrusted {
             menu.addItem(.action("손쉬운 사용 권한 열기") { [permissions] in permissions.openSettings() })
         }
+        menu.addItem(.separator())
+        menu.addItem(.action("설정…", key: ",") { [openSettings] in openSettings() })
         menu.addItem(.separator())
 
         for feature in registry.features {

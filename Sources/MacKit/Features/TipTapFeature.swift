@@ -8,7 +8,7 @@ final class TipTapFeature: Feature {
     let requiredPermissions: Set<Permission> = [.accessibility]
     private(set) var status: FeatureStatus = .off
 
-    private struct Recognized {
+    struct Recognized {
         var date: Date
         var direction: TabDirection
         var appName: String
@@ -18,7 +18,7 @@ final class TipTapFeature: Feature {
     private var source: TouchSource?
     private var recognizer: TipTapRecognizer?
     private var recorder: TraceRecorder?
-    private var recent: [Recognized] = []
+    private(set) var recent: [Recognized] = []
     private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
     private var activationToken: NSObjectProtocol?
 
@@ -84,13 +84,18 @@ final class TipTapFeature: Feature {
         context.tabSwitcher.moveTab(direction)
     }
 
-    private func applyTuning() {
+    func applyTuning() {
         guard let context else { return }
         recognizer?.tuning = context.settings.tipTapTuning
         recognizer?.reset()
     }
 
-    private func startRecording() {
+    var isRecording: Bool { recorder != nil }
+    var recordingFileName: String? { recorder?.url.lastPathComponent }
+
+    func resetRecognizer() { recognizer?.reset() }
+
+    func startRecording() {
         let f = DateFormatter()
         f.dateFormat = "yyyyMMdd-HHmmss"
         do {
@@ -101,7 +106,7 @@ final class TipTapFeature: Feature {
         }
     }
 
-    private func stopRecording() {
+    func stopRecording() {
         guard let recorder else { return }
         recorder.close()
         log.info("trace recording stopped: \(recorder.url.path, privacy: .public)")
