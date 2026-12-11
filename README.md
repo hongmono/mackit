@@ -1,5 +1,7 @@
 # MacKit
 
+[![CI](https://github.com/hongmono/mackit/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmono/mackit/actions/workflows/ci.yml)
+
 Hammerspoon 설정을 대체하는 macOS 메뉴바 앱입니다.
 
 - 어떤 키든 다른 키로 바꿉니다(hidutil). 기본 규칙은 오른쪽 Command → F18이고 설정 창에서 규칙을 추가·수정·삭제합니다. 다른 UserKeyMapping 항목은 건드리지 않고 내 항목만 병합합니다. 깨어남과 키보드 연결 때 다시 적용하고, 규칙을 고치거나 종료하면 내 항목만 뺍니다.
@@ -17,7 +19,19 @@ scripts/snapshots.sh <폴더> # 설정 창 페이지를 PNG로 저장(MacKit --s
 swift run mackit-selftest replay fixtures/synthetic-small.jsonl # 터치 기록 재생
 ```
 
-서명 ID(Developer ID)가 키체인에 없으면 ad-hoc 으로 대신하지 않고 build.sh 가 중단됩니다.
+서명 ID는 저장소에 없습니다. 환경 변수 `MACKIT_SIGN_IDENTITY`나 커밋하지 않는 `scripts/signing.local`에 적습니다.
+
+```sh
+security find-identity -v -p codesigning   # Developer ID 해시 확인
+echo 'MACKIT_SIGN_IDENTITY=<해시>' > scripts/signing.local
+```
+
+같은 Developer ID로 서명하면 재빌드해도 손쉬운 사용 권한이 유지됩니다. 인증서가 없으면 `MACKIT_SIGN_IDENTITY=- scripts/build.sh`로 ad-hoc 빌드를 만들 수 있지만, 빌드할 때마다 권한을 다시 줘야 합니다.
+
+## CI / 릴리스
+
+- `main` 푸시와 PR마다 GitHub Actions가 self-test, 터치 기록 재생, ad-hoc 패키징을 돌립니다.
+- `v*` 태그를 푸시하면 `MacKit-<버전>.zip`을 GitHub Release에 올립니다. 저장소 시크릿 `MACOS_CERT_P12`(base64 p12)와 `MACOS_CERT_PASSWORD`가 있으면 Developer ID로 서명하고, `NOTARY_APPLE_ID`·`NOTARY_TEAM_ID`·`NOTARY_PASSWORD`(앱 암호)까지 있으면 공증합니다. 없으면 ad-hoc 빌드를 올립니다.
 
 ## 설치
 
@@ -26,3 +40,7 @@ swift run mackit-selftest replay fixtures/synthetic-small.jsonl # 터치 기록 
 3. 메뉴바 키보드 아이콘 > "손쉬운 사용 권한 열기"에서 MacKit을 허용합니다. TipTap과 메뉴 탭 전환에 필요합니다. 허용 후 2초 안에 자동으로 켜집니다.
 4. Hammerspoon을 종료합니다. 같은 hidutil 매핑과 TipTap을 동시에 쓰면 탭이 두 번 넘어가고, Hammerspoon이 종료되면서 MacKit 매핑을 지울 수도 있습니다.
 5. 메뉴바에서 "로그인 시 실행"을 켭니다.
+
+## 라이선스
+
+MIT

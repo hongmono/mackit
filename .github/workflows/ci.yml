@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - name: Self-test
+        run: swift run -c release mackit-selftest
+      - name: Replay fixture
+        run: swift run -c release mackit-selftest replay fixtures/synthetic-small.jsonl
+      - name: Package (ad-hoc)
+        run: MACKIT_SIGN_IDENTITY=- scripts/build.sh

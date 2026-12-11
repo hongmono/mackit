@@ -5,14 +5,25 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
 APP="$BUILD_DIR/MacKit.app"
 BUNDLE_ID="com.hongmono.mackit"
-VERSION="0.1.0"
-BUILD="1"
+VERSION="${MACKIT_VERSION:-0.1.0}"
+BUILD="${MACKIT_BUILD:-1}"
 
-# 고정 Developer ID 로 서명해야 재빌드해도 Accessibility(TCC) 권한이 유지된다.
-SIGN_IDENTITY="${MACKIT_SIGN_IDENTITY:-<YOUR_DEVELOPER_ID_HASH>}"
-
-if [[ "$SIGN_IDENTITY" == "-" ]] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_IDENTITY"; then
-    echo "Error: 서명 ID($SIGN_IDENTITY)를 쓸 수 없다. ad-hoc 서명은 허용하지 않는다." >&2
+# 서명 ID는 저장소에 두지 않는다. 환경 변수나 커밋하지 않는 scripts/signing.local 에서 읽는다.
+# 같은 Developer ID 로 서명해야 재빌드해도 손쉬운 사용(TCC) 권한이 유지된다.
+# MACKIT_SIGN_IDENTITY=- 는 ad-hoc 서명이며, 그 빌드는 실행할 때마다 권한을 다시 받아야 한다(CI 용).
+if [[ -z "${MACKIT_SIGN_IDENTITY:-}" && -f "$ROOT_DIR/scripts/signing.local" ]]; then
+    # shellcheck source=/dev/null
+    source "$ROOT_DIR/scripts/signing.local"
+fi
+SIGN_IDENTITY="${MACKIT_SIGN_IDENTITY:-}"
+if [[ -z "$SIGN_IDENTITY" ]]; then
+    echo "Error: 서명 ID가 없다. MACKIT_SIGN_IDENTITY 를 설정하거나 scripts/signing.local 에 적는다." >&2
+    echo "       예: echo 'MACKIT_SIGN_IDENTITY=<security find-identity -v -p codesigning 의 해시>' > scripts/signing.local" >&2
+    echo "       ad-hoc 빌드: MACKIT_SIGN_IDENTITY=- scripts/build.sh" >&2
+    exit 1
+fi
+if [[ "$SIGN_IDENTITY" != "-" ]] && ! security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_IDENTITY"; then
+    echo "Error: 서명 ID $SIGN_IDENTITY 를 키체인에서 찾을 수 없다." >&2
     exit 1
 fi
 
@@ -48,13 +59,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
-    echo "Error: ad-hoc 서명(-)은 허용하지 않는다. 재빌드마다 손쉬운 사용 권한이 풀린다." >&2
-    exit 1
+    codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
+else
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
 fi
-if ! security find-identity -v -p codesigning 2>/dev/null | grep -q "$SIGN_IDENTITY"; then
-    echo "Error: 서명 ID $SIGN_IDENTITY 를 키체인에서 찾을 수 없다. ad-hoc 으로 대신 서명하지 않고 중단한다." >&2
-    exit 1
-fi
-codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
 codesign --verify --deep --strict --verbose "$APP"
 echo "Built: $APP"

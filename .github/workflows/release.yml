@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+      MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+      NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+      NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
+      NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift run -c release mackit-selftest
+
+      - name: Import Developer ID certificate
+        if: env.MACOS_CERT_P12 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ {print $2; exit}')"
+          echo "MACKIT_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          MACKIT_SIGN_IDENTITY="${MACKIT_SIGN_IDENTITY:--}" MACKIT_VERSION="$VERSION" MACKIT_BUILD="$GITHUB_RUN_NUMBER" scripts/build.sh
+          ditto -c -k --keepParent build/MacKit.app "MacKit-$VERSION.zip"
+          echo "ZIP=MacKit-$VERSION.zip" >> "$GITHUB_ENV"
+
+      - name: Notarize
+        if: env.MACOS_CERT_P12 != '' && env.NOTARY_APPLE_ID != ''
+        run: |
+          xcrun notarytool submit "$ZIP" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          xcrun stapler staple build/MacKit.app
+          rm "$ZIP" && ditto -c -k --keepParent build/MacKit.app "$ZIP"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTE="서명되지 않은 빌드입니다. 처음 실행할 때 Finder에서 우클릭 > 열기로 실행하세요."
+          [[ -n "$MACOS_CERT_P12" ]] && NOTE="Developer ID 서명 빌드입니다."
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --title "MacKit $GITHUB_REF_NAME" --notes "$NOTE" --generate-notes
