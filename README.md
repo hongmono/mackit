@@ -10,6 +10,13 @@
 - 메뉴바 > 설정…(⌘,)에서 시스템 설정 모양의 설정 창을 엽니다.
 - TipTap: 한 손가락을 누른 채 다른 손가락으로 왼쪽/오른쪽을 탭하면 이전/다음 탭으로 이동합니다. 메뉴바 > TipTap 설정에서 감도 프리셋(원본/민감/둔감), 앱별 끄기, 터치 기록을 다룹니다.
 
+## 설치 (Homebrew)
+
+```sh
+brew trust hongmono/tap   # Homebrew가 서드파티 tap 신뢰를 요구할 때 한 번
+brew install --cask hongmono/tap/mackit
+```
+
 ## 빌드
 
 ```sh
@@ -31,7 +38,7 @@ echo 'MACKIT_SIGN_IDENTITY=<해시>' > scripts/signing.local
 ## CI / 릴리스
 
 - `main` 푸시와 PR마다 GitHub Actions가 self-test, 터치 기록 재생, ad-hoc 패키징을 돌립니다.
-- `v*` 태그를 푸시하면 `MacKit-<버전>.zip`을 GitHub Release에 올립니다. 저장소 시크릿 `MACOS_CERT_P12`(base64 p12)와 `MACOS_CERT_PASSWORD`가 있으면 Developer ID로 서명하고, App Store Connect API 키 `NOTARY_KEY_P8_BASE64`·`NOTARY_KEY_ID`·`NOTARY_ISSUER_ID`까지 있으면 공증합니다. 없으면 ad-hoc 빌드를 올립니다.
+- `v*` 태그를 푸시하면 `MacKit-<버전>.zip`을 GitHub Release에 올립니다. 저장소 시크릿 `MACOS_CERT_P12`(base64 p12)와 `MACOS_CERT_PASSWORD`가 있으면 Developer ID로 서명하고, App Store Connect API 키 `NOTARY_KEY_P8_BASE64`·`NOTARY_KEY_ID`·`NOTARY_ISSUER_ID`까지 있으면 공증합니다. 없으면 ad-hoc 빌드를 올립니다. `TAP_PUSH_TOKEN`이 있으면 [hongmono/homebrew-tap](https://github.com/hongmono/homebrew-tap)의 `Casks/mackit.rb` 버전과 sha256을 갱신합니다.
 
 ## 설치
 
