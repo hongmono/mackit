@@ -31,7 +31,7 @@ echo 'MACKIT_SIGN_IDENTITY=<해시>' > scripts/signing.local
 ## CI / 릴리스
 
 - `main` 푸시와 PR마다 GitHub Actions가 self-test, 터치 기록 재생, ad-hoc 패키징을 돌립니다.
-- `v*` 태그를 푸시하면 `MacKit-<버전>.zip`을 GitHub Release에 올립니다. 저장소 시크릿 `MACOS_CERT_P12`(base64 p12)와 `MACOS_CERT_PASSWORD`가 있으면 Developer ID로 서명하고, `NOTARY_APPLE_ID`·`NOTARY_TEAM_ID`·`NOTARY_PASSWORD`(앱 암호)까지 있으면 공증합니다. 없으면 ad-hoc 빌드를 올립니다.
+- `v*` 태그를 푸시하면 `MacKit-<버전>.zip`을 GitHub Release에 올립니다. 저장소 시크릿 `MACOS_CERT_P12`(base64 p12)와 `MACOS_CERT_PASSWORD`가 있으면 Developer ID로 서명하고, App Store Connect API 키 `NOTARY_KEY_P8_BASE64`·`NOTARY_KEY_ID`·`NOTARY_ISSUER_ID`까지 있으면 공증합니다. 없으면 ad-hoc 빌드를 올립니다.
 
 ## 설치
 

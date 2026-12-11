@@ -13,9 +13,9 @@ jobs:
     env:
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-      NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
-      NOTARY_TEAM_ID: ${{ secrets.NOTARY_TEAM_ID }}
-      NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+      NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v5
       - run: swift run -c release mackit-selftest
@@ -29,8 +29,8 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
           security set-keychain-settings -lut 21600 "$KEYCHAIN"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ {print $2; exit}')"
           echo "MACKIT_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
@@ -43,9 +43,11 @@ jobs:
           echo "ZIP=MacKit-$VERSION.zip" >> "$GITHUB_ENV"
 
       - name: Notarize
-        if: env.MACOS_CERT_P12 != '' && env.NOTARY_APPLE_ID != ''
+        if: env.MACOS_CERT_P12 != '' && env.NOTARY_KEY_P8_BASE64 != ''
         run: |
-          xcrun notarytool submit "$ZIP" --apple-id "$NOTARY_APPLE_ID" --team-id "$NOTARY_TEAM_ID" --password "$NOTARY_PASSWORD" --wait
+          echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          xcrun notarytool submit "$ZIP" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
           xcrun stapler staple build/MacKit.app
           rm "$ZIP" && ditto -c -k --keepParent build/MacKit.app "$ZIP"
 
@@ -55,4 +57,5 @@ jobs:
         run: |
           NOTE="서명되지 않은 빌드입니다. 처음 실행할 때 Finder에서 우클릭 > 열기로 실행하세요."
           [[ -n "$MACOS_CERT_P12" ]] && NOTE="Developer ID 서명 빌드입니다."
+          [[ -n "$MACOS_CERT_P12" && -n "$NOTARY_KEY_P8_BASE64" ]] && NOTE="Developer ID 서명·공증 빌드입니다."
           gh release create "$GITHUB_REF_NAME" "$ZIP" --title "MacKit $GITHUB_REF_NAME" --notes "$NOTE" --generate-notes
