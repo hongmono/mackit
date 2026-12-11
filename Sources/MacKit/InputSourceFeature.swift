@@ -13,7 +13,7 @@ final class InputSourceFeature {
     func start() {
         DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
-            object: nil, queue: .main, suspensionBehavior: .deliverImmediately
+            object: nil, queue: .main
         ) { [weak self] _ in self?.inputSourceChanged() }
 
         NSWorkspace.shared.notificationCenter.addObserver(

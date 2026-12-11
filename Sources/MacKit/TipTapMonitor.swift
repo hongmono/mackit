@@ -65,8 +65,9 @@ final class TipTapMonitor {
             return
         }
         guard let ns = NSEvent(cgEvent: event), ns.type == .gesture else { return }
-        let samples: [TouchSample] = ns.allTouches().compactMap { touch in
-            guard touch.type == .indirect, let device = touch.device else { return nil }
+        var samples: [TouchSample] = []
+        for touch in ns.allTouches() {
+            guard touch.type == .indirect, let device = touch.device else { continue }
             let deviceKey = ObjectIdentifier(device as AnyObject).hashValue
             var hasher = Hasher()
             hasher.combine(deviceKey)
@@ -77,9 +78,10 @@ final class TipTapMonitor {
             case .ended: phase = .ended
             default: phase = .cancelled
             }
-            return TouchSample(id: hasher.finalize(), device: deviceKey,
-                               x: Double(touch.normalizedPosition.x), y: Double(touch.normalizedPosition.y),
-                               phase: phase, timestamp: touch.timestamp)
+            samples.append(TouchSample(
+                id: hasher.finalize(), device: deviceKey,
+                x: Double(touch.normalizedPosition.x), y: Double(touch.normalizedPosition.y),
+                phase: phase, timestamp: ns.timestamp))
         }
         if let direction = recognizer.process(samples) {
             actions.moveTab(direction)
