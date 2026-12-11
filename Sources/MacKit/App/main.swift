@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for sig in [SIGTERM, SIGINT] {
             signal(sig, SIG_IGN)
             let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
-            src.setEventHandler { NSApp.terminate(nil) }
+            src.setEventHandler { [weak self] in self?.terminateFromSignal() }
             src.resume()
             signalSources.append(src)
         }
@@ -75,6 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowItem.submenu = window
         main.addItem(windowItem)
         NSApp.mainMenu = main
+    }
+
+    /// 신호로 받은 종료는 NSApp.terminate가 끝나지 않는 경우가 있어 정리 후 직접 끝낸다.
+    private func terminateFromSignal() {
+        registry.stopAll { exit(0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(0) }
     }
 
     /// 매핑 제거가 백그라운드 큐에서 끝날 때까지 종료를 미룬다. 3초 안에 안 끝나면 그냥 종료한다.
