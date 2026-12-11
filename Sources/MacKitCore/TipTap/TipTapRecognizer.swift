@@ -1,42 +1,5 @@
 import Foundation
 
-public enum TabDirection: Equatable {
-    case left, right
-}
-
-public enum TouchPhase: Equatable {
-    case touching, ended, cancelled
-}
-
-public struct TouchSample {
-    public var id: Int
-    public var device: Int
-    public var x: Double
-    public var y: Double
-    public var phase: TouchPhase
-    public var timestamp: Double
-
-    public init(id: Int, device: Int, x: Double, y: Double, phase: TouchPhase, timestamp: Double) {
-        self.id = id
-        self.device = device
-        self.x = x
-        self.y = y
-        self.phase = phase
-        self.timestamp = timestamp
-    }
-}
-
-public enum TipTapTuning {
-    public static let maxTapDuration = 0.30
-    public static let maxTapMovement = 0.045
-    public static let maxAnchorMovement = 0.060
-    public static let minHorizontalGap = 0.055
-    public static let maxVerticalGap = 0.35
-    public static let maxFingerDistance = 0.25
-    public static let minAnchorLead = 0.035
-    public static let triggerCooldown = 0.12
-}
-
 /// 한 손가락을 누른 채 다른 손가락으로 가볍게 탭하는 TipTap 제스처 인식기.
 public final class TipTapRecognizer {
     private struct Record {
@@ -65,7 +28,11 @@ public final class TipTapRecognizer {
     private var blocked = false
     private var lastTriggerAt = -Double.infinity
 
-    public init() {}
+    public var tuning: TipTapTuning
+
+    public init(tuning: TipTapTuning = .original) {
+        self.tuning = tuning
+    }
 
     public func reset() {
         active = [:]
@@ -76,6 +43,7 @@ public final class TipTapRecognizer {
 
     /// 한 gesture 이벤트에 담긴 모든 터치를 처리하고, 탭이 확정되면 방향을 돌려준다.
     public func process(_ touches: [TouchSample]) -> TabDirection? {
+        if isInconsistent { reset() }
         var ending: [TouchSample] = []
         var endingIds = Set<Int>()
         var touchingIds = Set<Int>()
@@ -103,7 +71,7 @@ public final class TipTapRecognizer {
 
         // 한 번이라도 너무 멀어진 쌍은 다시 가까워져도 취소한다.
         if let c = candidate, let tap = active[c.id], let anchor = active[c.anchorId],
-           Self.distance(tap.x, tap.y, anchor.x, anchor.y) > TipTapTuning.maxFingerDistance {
+           Self.distance(tap.x, tap.y, anchor.x, anchor.y) > tuning.maxFingerDistance {
             blocked = true
         }
 
@@ -120,6 +88,12 @@ public final class TipTapRecognizer {
             begin(touch, touchingIds: touchingIds)
         }
         return result
+    }
+
+    /// 앵커 없이 후보가 있거나, 후보가 가리키는 손가락이 추적 중이 아니면 상태가 어긋난 것이다.
+    private var isInconsistent: Bool {
+        guard let c = candidate else { return false }
+        return anchorId == nil || active[c.id] == nil || active[c.anchorId] == nil
     }
 
     private static func distance(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> Double {
@@ -153,10 +127,10 @@ public final class TipTapRecognizer {
         active[id]?.x = x
         active[id]?.y = y
         guard var c = candidate else { return }
-        if id == c.id, Self.distance(x, y, c.startX, c.startY) > TipTapTuning.maxTapMovement {
+        if id == c.id, Self.distance(x, y, c.startX, c.startY) > tuning.maxTapMovement {
             c.movedTooFar = true
         } else if id == c.anchorId,
-                  Self.distance(x, y, c.anchorStartX, c.anchorStartY) > TipTapTuning.maxAnchorMovement {
+                  Self.distance(x, y, c.anchorStartX, c.anchorStartY) > tuning.maxAnchorMovement {
             c.anchorMovedTooFar = true
         }
         candidate = c
@@ -167,6 +141,12 @@ public final class TipTapRecognizer {
         let countBefore = active.count
         let timestamp = touch.timestamp
         active[id] = Record(device: touch.device, beganAt: timestamp, x: touch.x, y: touch.y)
+
+        if tuning.edgeBand > 0, isInEdgeBand(touch) {
+            blocked = true
+            candidate = nil
+            return
+        }
 
         if countBefore == 0 && !blocked {
             anchorId = id
@@ -189,10 +169,10 @@ public final class TipTapRecognizer {
         let anchorLead = timestamp - anchor.beganAt
 
         if touch.device != anchor.device
-            || anchorLead < TipTapTuning.minAnchorLead
-            || abs(dx) < TipTapTuning.minHorizontalGap
-            || abs(dy) > TipTapTuning.maxVerticalGap
-            || Self.distance(touch.x, touch.y, anchor.x, anchor.y) > TipTapTuning.maxFingerDistance {
+            || anchorLead < tuning.minAnchorLead
+            || abs(dx) < tuning.minHorizontalGap
+            || abs(dy) > tuning.maxVerticalGap
+            || Self.distance(touch.x, touch.y, anchor.x, anchor.y) > tuning.maxFingerDistance {
             blocked = true
             return
         }
@@ -201,6 +181,11 @@ public final class TipTapRecognizer {
             id: id, anchorId: anchorKey, direction: dx < 0 ? .left : .right, beganAt: timestamp,
             startX: touch.x, startY: touch.y, anchorStartX: anchor.x, anchorStartY: anchor.y
         )
+    }
+
+    private func isInEdgeBand(_ touch: TouchSample) -> Bool {
+        let band = tuning.edgeBand
+        return touch.x < band || touch.x > 1 - band || touch.y < band || touch.y > 1 - band
     }
 
     private func end(_ touch: TouchSample, endingIds: Set<Int>, touchingIds: Set<Int>) -> TabDirection? {
@@ -216,12 +201,12 @@ public final class TipTapRecognizer {
             let shouldTrigger = touch.phase == .ended
                 && !blocked
                 && anchorStillDown
-                && duration <= TipTapTuning.maxTapDuration
+                && duration <= tuning.maxTapDuration
                 && !c.movedTooFar
                 && !c.anchorMovedTooFar
             candidate = nil
             active[id] = nil
-            if shouldTrigger, touch.timestamp - lastTriggerAt >= TipTapTuning.triggerCooldown {
+            if shouldTrigger, touch.timestamp - lastTriggerAt >= tuning.triggerCooldown {
                 lastTriggerAt = touch.timestamp
                 fired = c.direction
             }
