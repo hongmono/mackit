@@ -14,6 +14,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "MacKit")
         let menu = NSMenu()
         menu.delegate = self
+        menu.autoenablesItems = false
         statusItem.menu = menu
     }
 

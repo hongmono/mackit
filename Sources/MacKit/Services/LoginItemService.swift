@@ -6,6 +6,7 @@ enum LoginItemService {
     static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
 
     static func toggle() {
+        guard isInApplications else { return }
         do {
             if isEnabled {
                 try SMAppService.mainApp.unregister()

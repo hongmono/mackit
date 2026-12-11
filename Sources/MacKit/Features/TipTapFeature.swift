@@ -112,6 +112,7 @@ final class TipTapFeature: Feature {
         guard let context else { return [] }
         let settings = context.settings
         let sub = NSMenu()
+        sub.autoenablesItems = false
 
         sub.addItem(.label("감도"))
         for preset in TipTapPreset.allCases {
