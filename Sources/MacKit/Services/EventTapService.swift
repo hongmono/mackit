@@ -62,7 +62,7 @@ final class EventTapService: TouchSource {
         var samples: [TouchSample] = []
         for touch in ns.allTouches() {
             guard touch.type == .indirect, let device = touch.device else { continue }
-            let deviceKey = ObjectIdentifier(device as AnyObject).hashValue
+            let deviceKey: Int = (device as AnyObject).hash ?? 0
             var hasher = Hasher()
             hasher.combine(deviceKey)
             hasher.combine(touch.identity.hash)
