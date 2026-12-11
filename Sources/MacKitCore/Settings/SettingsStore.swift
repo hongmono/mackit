@@ -52,4 +52,28 @@ public final class SettingsStore {
     public func extraTabMenuTitles(for direction: TabDirection) -> [String] {
         defaults.stringArray(forKey: "tipTap.extraMenuTitles.\(direction.rawValue)") ?? []
     }
+
+    /// 저장된 값이 없을 때만 기본값을 돌려준다. 기본값을 저장하지는 않는다.
+    public var keyRemapRules: [KeyRemapRule] {
+        get { decode("keyRemap.rules") ?? KeyRemapRule.defaults }
+        set { encode(newValue, "keyRemap.rules") }
+    }
+
+    public var hudStyle: HUDStyle {
+        get { decode("hud.style") ?? HUDStyle() }
+        set { encode(newValue, "hud.style") }
+    }
+
+    public var appInputRules: [AppInputRule] {
+        get { decode("appInput.rules") ?? AppInputRule.defaults }
+        set { encode(newValue, "appInput.rules") }
+    }
+
+    private func decode<T: Decodable>(_ key: String) -> T? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+
+    private func encode<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
+    }
 }

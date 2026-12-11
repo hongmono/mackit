@@ -6,7 +6,7 @@ public enum InputSourceID {
 }
 
 /// 앱이 앞으로 올 때 고정할 입력기. 번들 id -> 입력기 id.
-public struct AppInputRule: Equatable {
+public struct AppInputRule: Codable, Hashable, Sendable {
     public var bundleID: String
     public var inputSourceID: String
 
@@ -21,17 +21,12 @@ public struct AppInputRule: Equatable {
         guard let bundleID else { return nil }
         return rules.first { $0.bundleID == bundleID }?.inputSourceID
     }
-}
 
-/// 입력기 변경 HUD 문구. 한국어·ABC 외에는 id 를 그대로 보여 준다.
-public enum InputSourceLabel {
-    public static let table: [String: String] = [
-        InputSourceID.korean: " 🇰🇷 가나다 ",
-        InputSourceID.english: " 🇺🇸 ABC ",
-    ]
-
-    public static func text(for id: String) -> String {
-        table[id] ?? id
+    /// 앱마다 규칙은 하나다. 이미 있으면 입력기만 바꾼다.
+    public static func upserting(_ rule: AppInputRule, into rules: [AppInputRule]) -> [AppInputRule] {
+        var result = rules
+        if let i = result.firstIndex(where: { $0.bundleID == rule.bundleID }) { result[i] = rule } else { result.append(rule) }
+        return result
     }
 }
 

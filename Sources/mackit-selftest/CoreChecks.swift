@@ -7,18 +7,18 @@ private let capsToCtrl = KeyMappingEntry(src: 0x7_0000_0039, dst: 0x7_0000_00E0)
 func runKeyMappingChecks() {
     expect("rightCommandToF18 values", hammerspoonEntry.src == 30064771303 && hammerspoonEntry.dst == 30064771181)
 
-    let merged = UserKeyMapping.adding(hammerspoonEntry, to: [capsToCtrl])
+    let merged = UserKeyMapping.adding([hammerspoonEntry], to: [capsToCtrl])
     expect("add keeps other entries", merged == [capsToCtrl, hammerspoonEntry], "\(merged)")
-    expect("add is idempotent", UserKeyMapping.adding(hammerspoonEntry, to: merged) == merged)
-    expect("add into empty", UserKeyMapping.adding(hammerspoonEntry, to: []) == [hammerspoonEntry])
-    let replaced = UserKeyMapping.adding(hammerspoonEntry, to: [KeyMappingEntry(src: hammerspoonEntry.src, dst: 1)])
+    expect("add is idempotent", UserKeyMapping.adding([hammerspoonEntry], to: merged) == merged)
+    expect("add into empty", UserKeyMapping.adding([hammerspoonEntry], to: []) == [hammerspoonEntry])
+    let replaced = UserKeyMapping.adding([hammerspoonEntry], to: [KeyMappingEntry(src: hammerspoonEntry.src, dst: 1)])
     expect("add replaces same-src entry", replaced == [hammerspoonEntry], "\(replaced)")
 
-    let removed = UserKeyMapping.removing(hammerspoonEntry, from: merged)
+    let removed = UserKeyMapping.removing([hammerspoonEntry], from: merged)
     expect("remove only ours", removed == [capsToCtrl], "\(removed)")
-    expect("remove from only-ours gives empty", UserKeyMapping.removing(hammerspoonEntry, from: [hammerspoonEntry]).isEmpty)
+    expect("remove from only-ours gives empty", UserKeyMapping.removing([hammerspoonEntry], from: [hammerspoonEntry]).isEmpty)
     expect("remove keeps same-src other-dst", UserKeyMapping.removing(
-        hammerspoonEntry, from: [KeyMappingEntry(src: hammerspoonEntry.src, dst: 1)]).count == 1)
+        [hammerspoonEntry], from: [KeyMappingEntry(src: hammerspoonEntry.src, dst: 1)]).count == 1)
 
     expect("set argument json", UserKeyMapping.setArgument([capsToCtrl, hammerspoonEntry])
         == #"{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":30064771129,"HIDKeyboardModifierMappingDst":30064771296},{"HIDKeyboardModifierMappingSrc":30064771303,"HIDKeyboardModifierMappingDst":30064771181}]}"#,
@@ -140,9 +140,10 @@ func runRulesAndSettingsChecks() {
     expect("menu titles are the original four",
            TabMenuTitles.titles(for: .left) == ["이전 탭 선택", "이전 탭 보기", "Select Previous Tab", "Show Previous Tab"]
             && TabMenuTitles.titles(for: .right, extra: ["X"]).contains("X"))
-    expect("HUD labels", InputSourceLabel.text(for: InputSourceID.korean) == " 🇰🇷 가나다 "
-            && InputSourceLabel.text(for: InputSourceID.english) == " 🇺🇸 ABC "
-            && InputSourceLabel.text(for: "com.example.other") == "com.example.other")
+    let hud = HUDStyle()
+    expect("HUD default labels", hud.label(for: InputSourceID.korean) == " 🇰🇷 가나다 "
+            && hud.label(for: InputSourceID.english) == " 🇺🇸 ABC "
+            && hud.label(for: "com.example.other") == "com.example.other")
 
     let suite = "com.hongmono.mackit.selftest.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
@@ -164,6 +165,24 @@ func runRulesAndSettingsChecks() {
     store.setTipTapDisabled(false, for: "com.example.a")
     expect("disabled list removal", store.tipTapDisabledBundleIDs == ["com.example.b"]
             && !store.isTipTapDisabled(for: "com.example.a"))
+
+    expect("unsaved rules fall back to defaults without writing",
+           store.keyRemapRules == KeyRemapRule.defaults && store.appInputRules == AppInputRule.defaults
+            && store.hudStyle == HUDStyle() && defaults.data(forKey: "keyRemap.rules") == nil)
+    let saved = [KeyRemapRule(from: HIDKey(usage: 0x39), to: HIDKey(usage: 0xE0)), KeyRemapRule(from: .rightCommand, to: .f18)]
+    store.keyRemapRules = saved
+    store.keyRemapRules = Array(saved.dropLast())
+    expect("saved rules persist, including an empty list",
+           SettingsStore(defaults: defaults).keyRemapRules == Array(saved.dropLast())
+            && { store.keyRemapRules = []; return SettingsStore(defaults: defaults).keyRemapRules.isEmpty }())
+    var style = HUDStyle()
+    style.fontSize = 22
+    style.position = .bottom
+    style.setLabel("한", for: InputSourceID.korean)
+    store.hudStyle = style
+    expect("HUD style persists", SettingsStore(defaults: defaults).hudStyle == style)
+    store.appInputRules = []
+    expect("app input rules persist empty", SettingsStore(defaults: defaults).appInputRules.isEmpty)
 }
 
 func runTraceChecks() {

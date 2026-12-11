@@ -15,6 +15,7 @@ if args.count >= 2, args[1] == "replay" {
 
 runRecognizerChecks()
 runKeyMappingChecks()
+runKeyRemapChecks()
 runTuningChecks()
 runPipelineChecks()
 runRulesAndSettingsChecks()

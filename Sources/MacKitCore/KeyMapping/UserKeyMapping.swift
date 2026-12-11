@@ -15,21 +15,30 @@ public struct KeyMappingEntry: Equatable, Hashable {
 }
 
 public enum UserKeyMapping {
-    /// 이미 있으면 그대로 두고, 없으면 끝에 붙인다. 같은 src 의 다른 dst 항목은 이 항목으로 바꾼다.
-    public static func adding(_ entry: KeyMappingEntry, to entries: [KeyMappingEntry]) -> [KeyMappingEntry] {
-        if entries.contains(entry) { return entries }
+    /// 항목마다: 이미 있으면 그대로 두고, 없으면 끝에 붙인다. 같은 src 의 다른 dst 항목은 이 항목으로 바꾼다.
+    public static func adding(_ new: [KeyMappingEntry], to entries: [KeyMappingEntry]) -> [KeyMappingEntry] {
         var result = entries
-        if let i = result.firstIndex(where: { $0.src == entry.src }) {
-            result[i] = entry
-        } else {
-            result.append(entry)
+        for entry in new {
+            if result.contains(entry) { continue }
+            if let i = result.firstIndex(where: { $0.src == entry.src }) {
+                result[i] = entry
+            } else {
+                result.append(entry)
+            }
         }
         return result
     }
 
     /// 내 항목(src 와 dst 가 모두 같은 것)만 뺀다. 다른 항목은 순서까지 유지한다.
-    public static func removing(_ entry: KeyMappingEntry, from entries: [KeyMappingEntry]) -> [KeyMappingEntry] {
-        entries.filter { $0 != entry }
+    public static func removing(_ mine: [KeyMappingEntry], from entries: [KeyMappingEntry]) -> [KeyMappingEntry] {
+        let set = Set(mine)
+        return entries.filter { !set.contains($0) }
+    }
+
+    /// 규칙을 고칠 때: 내가 넣었던 항목을 빼고 새 항목을 넣는다. 남의 항목은 그대로 둔다.
+    public static func replacing(_ old: [KeyMappingEntry], with new: [KeyMappingEntry],
+                                 in entries: [KeyMappingEntry]) -> [KeyMappingEntry] {
+        adding(new, to: removing(old, from: entries))
     }
 
     public static func setArgument(_ entries: [KeyMappingEntry]) -> String {
