@@ -1,28 +1,28 @@
 import Foundation
 import MacKitCore
 
-private let hammerspoonEntry = KeyMappingEntry.rightCommandToF18
+private let ourEntry = KeyMappingEntry.rightCommandToF18
 private let capsToCtrl = KeyMappingEntry(src: 0x7_0000_0039, dst: 0x7_0000_00E0)
 
 func runKeyMappingChecks() {
-    expect("rightCommandToF18 values", hammerspoonEntry.src == 30064771303 && hammerspoonEntry.dst == 30064771181)
+    expect("rightCommandToF18 values", ourEntry.src == 30064771303 && ourEntry.dst == 30064771181)
 
-    let merged = UserKeyMapping.adding([hammerspoonEntry], to: [capsToCtrl])
-    expect("add keeps other entries", merged == [capsToCtrl, hammerspoonEntry], "\(merged)")
-    expect("add is idempotent", UserKeyMapping.adding([hammerspoonEntry], to: merged) == merged)
-    expect("add into empty", UserKeyMapping.adding([hammerspoonEntry], to: []) == [hammerspoonEntry])
-    let replaced = UserKeyMapping.adding([hammerspoonEntry], to: [KeyMappingEntry(src: hammerspoonEntry.src, dst: 1)])
-    expect("add replaces same-src entry", replaced == [hammerspoonEntry], "\(replaced)")
+    let merged = UserKeyMapping.adding([ourEntry], to: [capsToCtrl])
+    expect("add keeps other entries", merged == [capsToCtrl, ourEntry], "\(merged)")
+    expect("add is idempotent", UserKeyMapping.adding([ourEntry], to: merged) == merged)
+    expect("add into empty", UserKeyMapping.adding([ourEntry], to: []) == [ourEntry])
+    let replaced = UserKeyMapping.adding([ourEntry], to: [KeyMappingEntry(src: ourEntry.src, dst: 1)])
+    expect("add replaces same-src entry", replaced == [ourEntry], "\(replaced)")
 
-    let removed = UserKeyMapping.removing([hammerspoonEntry], from: merged)
+    let removed = UserKeyMapping.removing([ourEntry], from: merged)
     expect("remove only ours", removed == [capsToCtrl], "\(removed)")
-    expect("remove from only-ours gives empty", UserKeyMapping.removing([hammerspoonEntry], from: [hammerspoonEntry]).isEmpty)
+    expect("remove from only-ours gives empty", UserKeyMapping.removing([ourEntry], from: [ourEntry]).isEmpty)
     expect("remove keeps same-src other-dst", UserKeyMapping.removing(
-        [hammerspoonEntry], from: [KeyMappingEntry(src: hammerspoonEntry.src, dst: 1)]).count == 1)
+        [ourEntry], from: [KeyMappingEntry(src: ourEntry.src, dst: 1)]).count == 1)
 
-    expect("set argument json", UserKeyMapping.setArgument([capsToCtrl, hammerspoonEntry])
+    expect("set argument json", UserKeyMapping.setArgument([capsToCtrl, ourEntry])
         == #"{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":30064771129,"HIDKeyboardModifierMappingDst":30064771296},{"HIDKeyboardModifierMappingSrc":30064771303,"HIDKeyboardModifierMappingDst":30064771181}]}"#,
-        UserKeyMapping.setArgument([capsToCtrl, hammerspoonEntry]))
+        UserKeyMapping.setArgument([capsToCtrl, ourEntry]))
     expect("set argument empty", UserKeyMapping.setArgument([]) == #"{"UserKeyMapping":[]}"#)
 
     let dump = """
@@ -46,9 +46,9 @@ func runKeyMappingChecks() {
     )
     """
     let blocks = UserKeyMapping.parseServiceDump(dump)
-    expect("parse dump blocks", blocks.count == 3 && blocks[0].count == 2 && blocks[1].isEmpty && blocks[2] == [hammerspoonEntry],
+    expect("parse dump blocks", blocks.count == 3 && blocks[0].count == 2 && blocks[1].isEmpty && blocks[2] == [ourEntry],
            "\(blocks)")
-    expect("parse dump union", UserKeyMapping.union(blocks) == [hammerspoonEntry, capsToCtrl], "\(UserKeyMapping.union(blocks))")
+    expect("parse dump union", UserKeyMapping.union(blocks) == [ourEntry, capsToCtrl], "\(UserKeyMapping.union(blocks))")
     expect("parse empty output", UserKeyMapping.parseServiceDump("").isEmpty)
 }
 

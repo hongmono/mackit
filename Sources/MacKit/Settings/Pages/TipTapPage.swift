@@ -7,7 +7,7 @@ struct TipTapPage: View {
 
     var body: some View {
         Card("감도", footer: "가장자리 거르기는 터치패드 가장자리에서 시작한 탭을 손바닥으로 보고 무시합니다.") {
-            Row("프리셋", hint: "원본은 Hammerspoon 의 값과 같습니다") {
+            Row("프리셋", hint: "기본 값을 권장합니다") {
                 Picker("", selection: Binding(get: { model.preset }, set: { model.setPreset($0) })) {
                     ForEach(TipTapPreset.allCases, id: \.self) { Text($0.title).tag($0) }
                 }

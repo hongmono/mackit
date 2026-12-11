@@ -44,9 +44,6 @@ final class MenuController: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
-        if !NSRunningApplication.runningApplications(withBundleIdentifier: "org.hammerspoon.Hammerspoon").isEmpty {
-            menu.addItem(.label("경고: Hammerspoon 실행 중 (탭이 두 번 이동할 수 있음)"))
-        }
         let login = NSMenuItem.action(
             LoginItemService.isInApplications ? "로그인 시 실행" : "로그인 시 실행 (/Applications 에서만)",
             checked: LoginItemService.isEnabled, enabled: LoginItemService.isInApplications

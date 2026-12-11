@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/hongmono/mackit/actions/workflows/ci.yml/badge.svg)](https://github.com/hongmono/mackit/actions/workflows/ci.yml)
 
-Hammerspoon 설정을 대체하는 macOS 메뉴바 앱입니다.
+키 매핑, 입력기 HUD, 앱별 입력기, 트랙패드 TipTap 탭 전환을 담은 macOS 메뉴바 앱입니다.
 
 - 어떤 키든 다른 키로 바꿉니다(hidutil). 기본 규칙은 오른쪽 Command → F18이고 설정 창에서 규칙을 추가·수정·삭제합니다. 다른 UserKeyMapping 항목은 건드리지 않고 내 항목만 병합합니다. 깨어남과 키보드 연결 때 다시 적용하고, 규칙을 고치거나 종료하면 내 항목만 뺍니다.
 - 입력 소스가 바뀌면 포커스 창이 있는 화면에 HUD를 띄웁니다. 색, 글자, 크기, 위치, 시간, 입력기별 문구를 설정에서 꾸밉니다.
@@ -38,8 +38,7 @@ echo 'MACKIT_SIGN_IDENTITY=<해시>' > scripts/signing.local
 1. `cp -R build/MacKit.app /Applications/`
 2. `/Applications/MacKit.app`을 실행합니다.
 3. 메뉴바 키보드 아이콘 > "손쉬운 사용 권한 열기"에서 MacKit을 허용합니다. TipTap과 메뉴 탭 전환에 필요합니다. 허용 후 2초 안에 자동으로 켜집니다.
-4. Hammerspoon을 종료합니다. 같은 hidutil 매핑과 TipTap을 동시에 쓰면 탭이 두 번 넘어가고, Hammerspoon이 종료되면서 MacKit 매핑을 지울 수도 있습니다.
-5. 메뉴바에서 "로그인 시 실행"을 켭니다.
+4. 메뉴바에서 "로그인 시 실행"을 켭니다.
 
 ## 라이선스
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 인식기 감도 값. `original` 은 Hammerspoon tip_tap_tabs.lua 의 값 9개와 같다.
+/// 인식기 감도 값. `original` 이 기본값이다.
 public struct TipTapTuning: Equatable {
     public var maxTapDuration: Double
     public var maxTapMovement: Double
@@ -54,7 +54,7 @@ public enum TipTapPreset: String, CaseIterable {
 
     public var title: String {
         switch self {
-        case .original: return "원본"
+        case .original: return "기본"
         case .sensitive: return "민감"
         case .dull: return "둔감"
         }
