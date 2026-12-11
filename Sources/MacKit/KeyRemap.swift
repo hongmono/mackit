@@ -24,7 +24,7 @@ final class KeyRemap {
 
     func apply() {
         lastApplyOK = run(Self.mapping)
-        log.info("hidutil remap rcmd->f18 \(self.lastApplyOK == true ? "ok" : "failed")")
+        log.info("hidutil remap rcmd->f18 \(self.lastApplyOK == true ? "ok" : "failed", privacy: .public)")
     }
 
     @discardableResult
